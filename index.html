@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Photo Add-On Gallery</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 55%),
+        radial-gradient(circle at top right, rgba(129, 140, 248, 0.18), transparent 55%),
+        radial-gradient(circle at bottom, rgba(248, 113, 113, 0.1), transparent 55%),
+        #020617;
+    }
+
+    .bg-grid {
+      background-image: linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(circle at top, black 0, transparent 70%);
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .glass-panel {
+      background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 60%),
+                  radial-gradient(circle at bottom right, rgba(129, 140, 248, 0.14), transparent 65%),
+                  rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      box-shadow:
+        0 24px 60px rgba(15, 23, 42, 0.95),
+        0 0 0 1px rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(22px) saturate(140%);
+    }
+
+    .animate-fade-in-up {
+      animation: fade-in-up 0.5s ease-out both;
+    }
+
+    @keyframes fade-in-up {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .dropzone-active {
+      border-color: rgb(129 140 248);
+      background-color: rgba(15, 23, 42, 0.95);
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.6), 0 20px 40px rgba(15, 23, 42, 0.8);
+    }
+
+    .gallery-grid {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .gallery-grid.grid-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 640px) {
+      .gallery-grid.grid-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 768px) {
+      .gallery-grid.grid-layout {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .gallery-grid.grid-layout {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .gallery-grid.list-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .soft-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.8) transparent;
+    }
+
+    .soft-scrollbar::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .soft-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .soft-scrollbar::-webkit-scrollbar-thumb {
+      background: linear-gradient(to bottom, rgba(148, 163, 184, 0.9), rgba(79, 70, 229, 0.9));
+      border-radius: 999px;
+    }
+
+    .soft-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(to bottom, rgba(129, 140, 248, 1), rgba(56, 189, 248, 1));
+    }
+
+    .btn-gradient {
+      background-image: linear-gradient(to right, rgb(56 189 248), rgb(129 140 248));
+    }
+
+    .btn-gradient:hover {
+      filter: brightness(1.05);
+      box-shadow: 0 14px 35px rgba(56, 189, 248, 0.4);
+    }
+
+    .badge-soft {
+      background: linear-gradient(to right, rgba(56, 189, 248, 0.1), rgba(129, 140, 248, 0.1));
+      border: 1px solid rgba(148, 163, 184, 0.6);
+    }
+
+    .backdrop-blur-soft {
+      backdrop-filter: blur(16px);
+    }
+
+    @keyframes pulse-soft {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.8;
+      }
+      50% {
+        transform: scale(1.08);
+        opacity: 1;
+      }
+    }
+
+    .pulse-soft {
+      animation: pulse-soft 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased">
+  <!-- Background grid overlay -->
+  <div class="fixed inset-0 bg-grid -z-10"></div>
+
+  <!-- Navigation -->
+  <nav class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2">
+        <div class="relative h-9 w-9 overflow-hidden rounded-2xl bg-gradient-to-tr from-sky-400 via-indigo-500 to-fuchsia-500 shadow-lg shadow-sky-500/40">
+          <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,white_5%,transparent_55%)] opacity-40"></div>
+          <span class="absolute inset-0 flex items-center justify-center text-xl font-black text-slate-950/90">P</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-base font-semibold tracking-tight sm:text-lg">Photo Add-On</span>
+            <span class="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-emerald-300 border border-emerald-400/40">
+              Beta
+            </span>
+          </div>
+          <p class="hidden text-xs text-slate-400 sm:block">
+            Lightweight, embeddable photo gallery module.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="heroUploadTrigger" class="hidden rounded-full border border-slate-700/70 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-100 shadow-sm hover:border-slate-400/70 hover:bg-slate-900 hover:text-white transition sm:inline-flex items-center gap-1.5">
+          <span class="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Add photos
+        </button>
+        <a href="#gallery" class="rounded-full btn-gradient px-4 py-1.5 text-xs font-semibold tracking-wide text-slate-950 shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
+          Open Gallery
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="relative overflow-hidden">
+    <div class="pointer-events-none absolute inset-0 opacity-60 mix-blend-screen">
+      <div class="absolute -left-32 top-10 h-48 w-48 rounded-full bg-sky-500/20 blur-3xl"></div>
+      <div class="absolute right-0 top-32 h-56 w-56 rounded-full bg-indigo-500/30 blur-3xl"></div>
+      <div class="absolute left-1/3 bottom-0 h-52 w-52 rounded-full bg-fuchsia-500/20 blur-3xl"></div>
+    </div>
+
+    <div class="relative mx-auto flex max-w-6xl flex-col gap-10 px-4 pb-8 pt-10 sm:px-6 sm:pb-12 sm:pt-12 md:flex-row md:items-center md:gap-12 md:pt-16">
+      <div class="max-w-xl space-y-5 md:space-y-6 animate-fade-in-up">
+        <span class="inline-flex items-center gap-2 rounded-full badge-soft px-3 py-1 text-[11px] font-medium text-slate-100">
+          <span class="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-soft"></span>
+          Drop-in module for any website
+        </span>
+        <h1 class="text-balance text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">
+          Add, manage and showcase
+          <span class="bg-gradient-to-r from-sky-400 via-indigo-400 to-fuchsia-400 bg-clip-text text-transparent">
+            photos
+          </span>
+          in seconds.
+        </h1>
+        <p class="max-w-lg text-sm text-slate-300 sm:text-base">
+          Drag &amp; drop images, organize them instantly, and embed this responsive gallery module into any project, landing page, or dashboard.
+        </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="heroPrimaryUpload" class="btn-gradient inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-sky-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.5V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M6.5 7L10 3.5L13.5 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4.5 11.5V14.5C4.5 15.0523 4.94772 15.5 5.5 15.5H14.5C15.0523 15.5 15.5 15.0523 15.5 14.5V11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            Upload photos
+          </button>
+          <a href="#gallery" class="inline-flex items-center gap-2 rounded-full border border-slate-600/70 bg-slate-900/70 px-4 py-2 text-xs font-medium text-slate-100 shadow-sm hover:border-slate-300/80 hover:text-white">
+            <span class="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400/90"></span>
+            Live gallery preview
+          </a>
+        </div>
+        <dl class="mt-3 flex flex-wrap gap-4 text-xs text-slate-300/80 sm:text-[13px]">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/50">
+              ✓
+            </span>
+            <div>
+              <dt class="font-semibold text-slate-100">Drop-in ready</dt>
+              <dd>Works inside iframes, dashboards, or landing pages.</dd>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/50">
+              ⌘
+            </span>
+            <div>
+              <dt class="font-semibold text-slate-100">Keyboard friendly</dt>
+              <dd>Hit Esc to close previews, Tab through actions.</dd>
+            </div>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Hero preview card -->
+      <div class="relative mx-auto w-full max-w-md md:max-w-lg animate-fade-in-up md:animate-none">
+        <div class="glass-panel relative rounded-3xl p-4 shadow-2xl sm:p-5 backdrop-blur-soft">
+          <div class="flex items-center justify-between pb-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300/80">
+                Gallery module
+              </p>
+              <p class="mt-1 text-sm text-slate-200">Dropzone &bull; Filters &bull; Preview</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-300"></span>
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
+            </div>
+          </div>
+          <div class="mt-2 rounded-2xl border border-dashed border-slate-600/80 bg-slate-900/90 px-4 py-4 text-xs text-slate-300">
+            <div class="flex items-center gap-3">
+              <div class="flex h-9 w-9 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-300 border border-sky-500/40">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3.5 13L7.2 8.33333C7.5 7.95833 8.04167 7.95833 8.34167 8.33333L10.8333 11.5L12 10.0833C12.3 9.70833 12.8417 9.70833 13.1417 10.0833L16.5 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M12.25 6.25C12.25 7.2165 11.4665 8 10.5 8C9.5335 8 8.75 7.2165 8.75 6.25C8.75 5.2835 9.5335 4.5 10.5 4.5C11.4665 4.5 12.25 5.2835 12.25 6.25Z" stroke="currentColor" stroke-width="1.4" />
+                  <rect x="3" y="3" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.2" opacity="0.9" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-[13px] font-semibold text-slate-100">Drag photos here to upload</p>
+                <p class="text-xs text-slate-400">Instant thumbnails, hover controls, and a full-screen lightbox included.</p>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400/90">
+              <div class="flex items-center gap-1.5">
+                <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] border border-slate-600/80">
+                  ⌥
+                </span>
+                <span>Drop multiple files at once</span>
+              </div>
+              <span>JPEG • PNG • WEBP</span>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-950/60 p-1.5">
+            <div class="overflow-hidden rounded-xl border border-slate-700/70">
+              <img src="https://images.pexels.com/photos/1081483/pexels-photo-1081483.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Sample 1" class="h-full w-full object-cover" loading="lazy" />
+            </div>
+            <div class="overflow-hidden rounded-xl border border-slate-700/70">
+              <img src="https://images.pexels.com/photos/2486168/pexels-photo-2486168.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Sample 2" class="h-full w-full object-cover" loading="lazy" />
+            </div>
+            <div class="overflow-hidden rounded-xl border border-slate-700/70 relative">
+              <img src="https://images.pexels.com/photos/2387873/pexels-photo-2387873.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Sample 3" class="h-full w-full object-cover" loading="lazy" />
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent"></div>
+              <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 text-[10px]">
+                <span class="inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-1.5 py-0.5 border border-slate-600/80">
+                  <span class="h-1 w-1 rounded-full bg-emerald-400"></span>
+                  Live preview
+                </span>
+                <span class="rounded-full bg-slate-900/90 px-1.5 py-0.5 border border-slate-600/80">4.2 MB</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Gallery Section -->
+  <main id="gallery" class="relative pb-12 pt-2 sm:pb-16 md:pb-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <section class="glass-panel rounded-3xl shadow-2xl backdrop-blur-soft">
+        <div class="grid gap-0 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.25fr)]">
+          <!-- Upload / Info Panel -->
+          <aside class="border-b border-slate-700/70 p-5 sm:p-7 lg:border-b-0 lg:border-r">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-semibold tracking-tight sm:text-xl">
+                  Add photos
+                  <span class="ml-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300 border border-sky-500/40">
+                    Upload &amp; organize
+                  </span>
+                </h2>
+                <p class="mt-1.5 text-xs text-slate-300 sm:text-sm">
+                  Drag and drop your images here or browse from your device. We keep everything on the client side &mdash; no uploads to a server.
+                </p>
+              </div>
+              <div class="hidden text-right text-xs text-slate-400 sm:block">
+                <p class="font-medium text-slate-200">Client-side only</p>
+                <p>No network requests for your files.</p>
+              </div>
+            </div>
+
+            <!-- Dropzone -->
+            <div id="dropZone" class="mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-600/80 bg-slate-950/70 px-4 py-8 text-center text-sm text-slate-300 shadow-inner transition-all hover:border-slate-300/90 hover:bg-slate-950/90">
+              <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+              <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-300 border border-sky-500/40">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6 18H18C19.1046 18 20 17.1046 20 16V15C20 13.8954 19.1046 13 18 13H16.5M8 13H6C4.89543 13 4 13.8954 4 15V16C4 17.1046 4.89543 18 6 18H12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M12 15V5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M8.5 8.5L12 5L15.5 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <p class="mt-3 text-sm font-medium text-slate-100">
+                Drop images here or
+                <button id="browseButton" type="button" class="underline-offset-4 text-sky-300 hover:text-sky-200 hover:underline">
+                  browse
+                </button>
+              </p>
+              <p class="mt-1 text-xs text-slate-400">
+                Supports JPEG, PNG, WEBP, GIF &middot; Max size depends on the browser.
+              </p>
+              <div class="mt-4 flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400/90">
+                <div class="flex items-center gap-1.5 rounded-full bg-slate-900/90 px-2.5 py-1 border border-slate-700/80">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] border border-slate-600/80">
+                    ⇧
+                  </span>
+                  <span>Drop multiple files at once</span>
+                </div>
+                <div class="flex items-center gap-1.5 rounded-full bg-slate-900/90 px-2.5 py-1 border border-slate-700/80">
+                  <span class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] border border-slate-600/80">
+                    ⌘
+                  </span>
+                  <span>Fully local &amp; instant</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Stats -->
+            <dl class="mt-6 grid grid-cols-3 gap-3 text-xs text-slate-300 sm:text-[13px]">
+              <div class="rounded-2xl bg-slate-950/80 px-3 py-3 border border-slate-700/70 shadow-inner">
+                <dt class="text-[11px] uppercase tracking-[0.16em] text-slate-400">Photos</dt>
+                <dd id="statTotalPhotos" class="mt-1 text-lg font-semibold text-slate-100">3</dd>
+              </div>
+              <div class="rounded-2xl bg-slate-950/80 px-3 py-3 border border-slate-700/70 shadow-inner">
+                <dt class="text-[11px] uppercase tracking-[0.16em] text-slate-400">Total size</dt>
+                <dd id="statTotalSize" class="mt-1 text-lg font-semibold text-slate-100">2.9 MB</dd>
+              </div>
+              <div class="rounded-2xl bg-slate-950/80 px-3 py-3 border border-slate-700/70 shadow-inner">
+                <dt class="text-[11px] uppercase tracking-[0.16em] text-slate-400">Layout</dt>
+                <dd class="mt-1 flex items-center gap-1.5">
+                  <button id="layoutToggle" type="button" class="inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2 py-1 text-[11px] font-medium border border-slate-600/80 hover:border-slate-300/90">
+                    <span id="layoutIcon" class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] border border-slate-600/80">
+                      ☷
+                    </span>
+                    <span id="layoutLabel">Grid</span>
+                  </button>
+                </dd>
+              </div>
+            </dl>
+          </aside>
+
+          <!-- Gallery Panel -->
+          <section class="p-5 sm:p-7">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 class="text-sm font-semibold tracking-tight text-slate-100 sm:text-base">
+                  Your photos
+                </h3>
+                <p class="text-xs text-slate-400 sm:text-[13px]">
+                  Hover any image to preview or delete. Click to open full-screen.
+                </p>
+              </div>
+              <div class="flex flex-1 flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+                <div class="relative w-full sm:max-w-xs">
+                  <span class="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-slate-500">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M9.25 14.5C11.8734 14.5 14 12.3734 14 9.75C14 7.12665 11.8734 5 9.25 5C6.62665 5 4.5 7.12665 4.5 9.75C4.5 12.3734 6.62665 14.5 9.25 14.5Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M13 13L15.5 15.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <input id="searchInput" type="search" placeholder="Search by name..." class="w-full rounded-full border border-slate-700/70 bg-slate-950/80 py-1.5 pl-7 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400 soft-scrollbar" />
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <label for="sortSelect" class="hidden text-slate-400 sm:block">Sort by</label>
+                  <select id="sortSelect" class="rounded-full border border-slate-700/80 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-100 focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400">
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="name">Name (A–Z)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gallery Grid -->
+            <div class="mt-4">
+              <div id="emptyState" class="rounded-2xl border border-dashed border-slate-700/80 bg-slate-950/70 px-4 py-10 text-center text-sm text-slate-300">
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900/90 text-slate-300 border border-slate-700/80">
+                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="4" y="5" width="16" height="14" rx="3" stroke="currentColor" stroke-width="1.4" />
+                    <path d="M9 11.2C9.66304 11.2 10.2 10.663 10.2 10C10.2 9.33696 9.66304 8.8 9 8.8C8.33696 8.8 7.8 9.33696 7.8 10C7.8 10.663 8.33696 11.2 9 11.2Z" fill="currentColor" />
+                    <path d="M11 14L13 11.5C13.3333 11.0833 13.9667 11.0833 14.3 11.5L18 16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M6 16L8 13.5C8.33333 13.0833 8.96667 13.0833 9.3 13.5L11 16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <p class="mt-3 text-sm font-semibold text-slate-100">
+                  Your gallery is empty.
+                </p>
+                <p class="mt-1 text-xs text-slate-400">
+                  Upload a few photos to see the live, embeddable gallery in action.
+                </p>
+                <div class="mt-3 flex justify-center">
+                  <button id="emptyStateUpload" type="button" class="btn-gradient inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold text-slate-950 shadow-lg">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M10 3.5V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M6.5 7L10 3.5L13.5 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M4.5 11.5V14.5C4.5 15.0523 4.94772 15.5 5.5 15.5H14.5C15.0523 15.5 15.5 15.0523 15.5 14.5V11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                    </svg>
+                    Add photos
+                  </button>
+                </div>
+              </div>
+
+              <div id="galleryGrid" class="gallery-grid grid-layout soft-scrollbar"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div id="lightboxOverlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/90 backdrop-blur-xl">
+    <div class="absolute inset-0" id="lightboxBackdrop"></div>
+    <div class="relative z-10 mx-auto flex max-h-[92vh] max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-700/80 bg-slate-950/95 shadow-2xl shadow-slate-950/90">
+      <div class="flex items-center justify-between border-b border-slate-800/80 px-4 py-2.5 sm:px-5">
+        <div class="min-w-0 pr-2">
+          <p id="lightboxTitle" class="truncate text-sm font-semibold text-slate-100">
+            Photo preview
+          </p>
+          <p id="lightboxMeta" class="truncate text-[11px] text-slate-400">
+            &nbsp;
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="lightboxDownload" type="button" class="hidden items-center gap-1 rounded-full border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-100 hover:border-sky-400 hover:text-sky-200 sm:inline-flex">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M10 3.5V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M6.5 9.5L10 13L13.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4.5 14.5H15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            Download
+          </button>
+          <button id="lightboxClose" type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/90 text-slate-300 hover:text-white">
+            <span class="sr-only">Close</span>
+            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M5.5 5.5L14.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M14.5 5.5L5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="relative flex-1 bg-slate-900/80">
+        <div class="flex h-full items-center justify-center p-3 sm:p-4">
+          <img id="lightboxImage" src="" alt="Photo preview" class="max-h-[72vh] w-auto max-w-full rounded-2xl border border-slate-800/80 bg-slate-950 object-contain shadow-lg shadow-slate-950/80" />
+        </div>
+        <p class="pointer-events-none absolute bottom-2 right-3 rounded-full bg-slate-950/80 px-2 py-1 text-[10px] text-slate-400 backdrop-blur-md">
+          Press Esc to close
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const fileInput = document.getElementById('fileInput');
+      const dropZone = document.getElementById('dropZone');
+      const browseButton = document.getElementById('browseButton');
+      const heroUploadTrigger = document.getElementById('heroUploadTrigger');
+      const heroPrimaryUpload = document.getElementById('heroPrimaryUpload');
+      const emptyStateUpload = document.getElementById('emptyStateUpload');
+
+      const galleryGrid = document.getElementById('galleryGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      const searchInput = document.getElementById('searchInput');
+      const sortSelect = document.getElementById('sortSelect');
+      const layoutToggle = document.getElementById('layoutToggle');
+      const layoutLabel = document.getElementById('layoutLabel');
+      const layoutIcon = document.getElementById('layoutIcon');
+
+      const statTotalPhotos = document.getElementById('statTotalPhotos');
+      const statTotalSize = document.getElementById('statTotalSize');
+
+      const lightboxOverlay = document.getElementById('lightboxOverlay');
+      const lightboxBackdrop = document.getElementById('lightboxBackdrop');
+      const lightboxClose = document.getElementById('lightboxClose');
+      const lightboxImage = document.getElementById('lightboxImage');
+      const lightboxTitle = document.getElementById('lightboxTitle');
+      const lightboxMeta = document.getElementById('lightboxMeta');
+      const lightboxDownload = document.getElementById('lightboxDownload');
+
+      let photos = [];
+      let currentSort = 'newest';
+      let currentSearch = '';
+      let isListLayout = false;
+      let currentLightboxId = null;
+      let previousBodyOverflow = '';
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        const value = bytes / Math.pow(k, i);
+        return (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2)) + ' ' + sizes[i];
+      }
+
+      function timeAgo(date) {
+        const d = date instanceof Date ? date : new Date(date);
+        const seconds = Math.floor((Date.now() - d.getTime()) / 1000);
+        if (seconds < 45) return 'just now';
+        const intervals = [
+          ['minute', 60],
+          ['hour', 3600],
+          ['day', 86400],
+          ['week', 604800],
+          ['month', 2592000],
+          ['year', 31536000]
+        ];
+        for (let i = intervals.length - 1; i >= 0; i--) {
+          const [label, intervalSec] = intervals[i];
+          if (seconds >= intervalSec) {
+            const count = Math.floor(seconds / intervalSec);
+            return count + ' ' + label + (count > 1 ? 's' : '') + ' ago';
+          }
+        }
+        return 'just now';
+      }
+
+      function updateStats() {
+        const totalPhotos = photos.length;
+        const totalSize = photos.reduce((sum, p) => sum + (p.size || 0), 0);
+        statTotalPhotos.textContent = totalPhotos.toString();
+        statTotalSize.textContent = formatBytes(totalSize);
+      }
+
+      function renderGallery() {
+        const hasPhotos = photos.length > 0;
+        emptyState.style.display = hasPhotos ? 'none' : 'block';
+        galleryGrid.style.display = hasPhotos ? 'grid' : 'none';
+
+        if (!hasPhotos) {
+          updateStats();
+          galleryGrid.innerHTML = '';
+          return;
+        }
+
+        let filtered = photos.slice();
+        const q = currentSearch.trim().toLowerCase();
+        if (q) {
+          filtered = filtered.filter(p => p.name.toLowerCase().includes(q));
+        }
+
+        if (currentSort === 'newest') {
+          filtered.sort((a, b) => b.createdAt - a.createdAt);
+        } else if (currentSort === 'oldest') {
+          filtered.sort((a, b) => a.createdAt - b.createdAt);
+        } else if (currentSort === 'name') {
+          filtered.sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        galleryGrid.innerHTML = '';
+        filtered.forEach((photo, index) => {
+          const item = document.createElement('article');
+          item.className =
+            'group relative overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950/85 shadow-lg shadow-slate-950/80 transition transform hover:-translate-y-1 hover:shadow-2xl hover:shadow-sky-900/70 animate-fade-in-up';
+          item.style.animationDelay = (index * 40) + 'ms';
+          item.dataset.id = photo.id;
+
+          const imgWrapper = document.createElement('div');
+          imgWrapper.className = isListLayout ? 'flex gap-3 p-2.5 sm:p-3 items-center' : 'aspect-[4/3] overflow-hidden';
+
+          const img = document.createElement('img');
+          img.src = photo.src;
+          img.alt = photo.name;
+          img.loading = 'lazy';
+          img.className = isListLayout
+            ? 'h-20 w-28 sm:h-24 sm:w-32 rounded-xl object-cover transition-transform duration-500 group-hover:scale-105 border border-slate-700/80'
+            : 'h-full w-full object-cover transition-transform duration-500 group-hover:scale-105';
+          imgWrapper.appendChild(img);
+
+          if (!isListLayout) {
+            const gradientOverlay = document.createElement('div');
+            gradientOverlay.className =
+              'pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300';
+            item.appendChild(gradientOverlay);
+          }
+
+          const infoBar = document.createElement('div');
+          infoBar.className =
+            (isListLayout ? '' : 'absolute inset-x-0 bottom-0 ') +
+            'flex items-center justify-between gap-2 px-2.5 py-2 sm:px-3 sm:py-2.5 bg-slate-950/90/80';
+
+          const infoText = document.createElement('div');
+          infoText.className = 'min-w-0';
+          infoText.innerHTML =
+            '<p class="truncate text-xs font-semibold text-slate-100 sm:text-sm">' +
+            escapeHtml(photo.name) +
+            '</p>' +
+            '<p class="mt-0.5 text-[10px] text-slate-400 sm:text-[11px]">' +
+            escapeHtml(formatBytes(photo.size)) +
+            ' • ' +
+            escapeHtml(timeAgo(photo.createdAt)) +
+            '</p>';
+
+          const actions = document.createElement('div');
+          actions.className = 'flex shrink-0 items-center gap-1.5 sm:gap-2';
+
+          const viewButton = document.createElement('button');
+          viewButton.type = 'button';
+          viewButton.dataset.id = photo.id;
+          viewButton.dataset.action = 'view';
+          viewButton.className =
+            'inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-600/80 bg-slate-900/80 text-slate-200 hover:border-sky-400 hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400';
+          viewButton.innerHTML =
+            '<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+            '<path d="M2.75 10C3.37446 8.92394 4.2375 7.99494 5.27277 7.28083C6.30805 6.56671 7.49043 6.08753 8.7348 5.87839C9.97917 5.66925 11.2547 5.73576 12.4689 6.07344C13.6832 6.41112 14.8046 7.0111 15.75 7.83333" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+            '<path d="M17.25 10C16.6255 11.0761 15.7625 12.0051 14.7272 12.7192C13.692 13.4333 12.5096 13.9125 11.2652 14.1216C10.0208 14.3308 8.74533 14.2642 7.53109 13.9265C6.31685 13.5889 5.1954 12.9889 4.25 12.1667" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+            '<circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.4"/>' +
+            '</svg>';
+
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.dataset.id = photo.id;
+          deleteButton.dataset.action = 'delete';
+          deleteButton.className =
+            'inline-flex h-7 w-7 items-center justify-center rounded-full border border-transparent bg-rose-500/15 text-rose-300 hover:border-rose-400/80 hover:bg-rose-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400';
+          deleteButton.innerHTML =
+            '<svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" aria-hidden="true">' +
+            '<path d="M5.5 6.75H14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+            '<path d="M8.25 5.25C8.25 4.55964 8.80964 4 9.5 4H10.5C11.1904 4 11.75 4.55964 11.75 5.25V5.25H8.25V5.25Z" stroke="currentColor" stroke-width="1.4"/>' +
+            '<path d="M7.25 8.25L7.75 14.5C7.8 15.1667 8.36667 15.6667 9.03571 15.6667H10.9643C11.6333 15.6667 12.2 15.1667 12.25 14.5L12.75 8.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+            '</svg>';
+
+          actions.appendChild(viewButton);
+          actions.appendChild(deleteButton);
+          infoBar.appendChild(infoText);
+          infoBar.appendChild(actions);
+
+          if (isListLayout) {
+            item.appendChild(imgWrapper);
+            item.appendChild(infoBar);
+          } else {
+            item.appendChild(imgWrapper);
+            item.appendChild(infoBar);
+          }
+
+          galleryGrid.appendChild(item);
+        });
+
+        updateStats();
+      }
+
+      function addFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        files.forEach(file => {
+          if (!file.type || !file.type.startsWith('image/')) return;
+
+          const reader = new FileReader();
+          reader.onload = function (event) {
+            const src = event.target.result;
+            const photo = {
+              id: 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+              name: file.name || 'Untitled',
+              size: file.size || 0,
+              createdAt: new Date(),
+              src
+            };
+            photos.push(photo);
+            renderGallery();
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function setLayout(isList) {
+        isListLayout = isList;
+        if (isListLayout) {
+          galleryGrid.classList.remove('grid-layout');
+          galleryGrid.classList.add('list-layout');
+          layoutLabel.textContent = 'Compact';
+          layoutIcon.textContent = '≣';
+        } else {
+          galleryGrid.classList.remove('list-layout');
+          galleryGrid.classList.add('grid-layout');
+          layoutLabel.textContent = 'Grid';
+          layoutIcon.textContent = '☷';
+        }
+        renderGallery();
+      }
+
+      function openLightbox(photoId) {
+        const photo = photos.find(p => p.id === photoId);
+        if (!photo) return;
+
+        currentLightboxId = photoId;
+        lightboxImage.src = photo.src;
+        lightboxImage.alt = photo.name;
+        lightboxTitle.textContent = photo.name;
+        lightboxMeta.textContent = formatBytes(photo.size) + ' • ' + timeAgo(photo.createdAt);
+        lightboxDownload.setAttribute('download', photo.name);
+        lightboxDownload.onclick = function () {
+          const a = document.createElement('a');
+          a.href = photo.src;
+          a.download = photo.name || 'photo';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
+
+        previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        lightboxOverlay.classList.remove('hidden');
+        lightboxOverlay.classList.add('flex');
+      }
+
+      function closeLightbox() {
+        lightboxOverlay.classList.add('hidden');
+        lightboxOverlay.classList.remove('flex');
+        document.body.style.overflow = previousBodyOverflow || '';
+        currentLightboxId = null;
+      }
+
+      function initDropZone() {
+        const triggerFileDialog = () => fileInput && fileInput.click();
+
+        dropZone.addEventListener('click', triggerFileDialog);
+        browseButton.addEventListener('click', function (e) {
+          e.preventDefault();
+          triggerFileDialog();
+        });
+
+        [heroUploadTrigger, heroPrimaryUpload, emptyStateUpload].forEach(btn => {
+          if (btn) {
+            btn.addEventListener('click', function () {
+              fileInput && fileInput.click();
+              document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+          }
+        });
+
+        if (fileInput) {
+          fileInput.addEventListener('change', function (e) {
+            addFiles(e.target.files);
+            fileInput.value = '';
+          });
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+          dropZone.addEventListener(eventName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add('dropzone-active');
+          });
+        });
+
+        ['dragleave', 'dragend'].forEach(eventName => {
+          dropZone.addEventListener(eventName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('dropzone-active');
+          });
+        });
+
+        dropZone.addEventListener('drop', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.remove('dropzone-active');
+          if (e.dataTransfer && e.dataTransfer.files) {
+            addFiles(e.dataTransfer.files);
+          }
+        });
+
+        window.addEventListener('dragover', function (e) {
+          e.preventDefault();
+        });
+        window.addEventListener('drop', function (e) {
+          if (!dropZone.contains(e.target)) {
+            e.preventDefault();
+          }
+        });
+      }
+
+      function initControls() {
+        searchInput.addEventListener('input', function (e) {
+          currentSearch = e.target.value || '';
+          renderGallery();
+        });
+
+        sortSelect.addEventListener('change', function (e) {
+          currentSort = e.target.value;
+          renderGallery();
+        });
+
+        layoutToggle.addEventListener('click', function () {
+          setLayout(!isListLayout);
+        });
+
+        galleryGrid.addEventListener('click', function (e) {
+          const actionBtn = e.target.closest('[data-action]');
+          if (!actionBtn) {
+            const article = e.target.closest('article[data-id]');
+            if (article) {
+              const id = article.dataset.id;
+              openLightbox(id);
+            }
+            return;
+          }
+          const id = actionBtn.dataset.id;
+          const action = actionBtn.dataset.action;
+          if (!id || !action) return;
+
+          if (action === 'view') {
+            openLightbox(id);
+          } else if (action === 'delete') {
+            photos = photos.filter(p => p.id !== id);
+            renderGallery();
+            if (currentLightboxId === id) {
+              closeLightbox();
+            }
+          }
+        });
+      }
+
+      function initLightbox() {
+        [lightboxBackdrop, lightboxClose].forEach(el => {
+          if (!el) return;
+          el.addEventListener('click', function (e) {
+            e.preventDefault();
+            closeLightbox();
+          });
+        });
+
+        lightboxOverlay.addEventListener('click', function (e) {
+          if (e.target === lightboxOverlay) {
+            closeLightbox();
+          }
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !lightboxOverlay.classList.contains('hidden')) {
+            closeLightbox();
+          }
+        });
+      }
+
+      function seedInitialPhotos() {
+        const now = Date.now();
+        const initial = [
+          {
+            name: 'sunset-cityscape.jpg',
+            size: 1.2 * 1024 * 1024,
+            createdAt: new Date(now - 1000 * 60 * 60 * 24 * 2),
+            src: 'https://images.pexels.com/photos/2486168/pexels-photo-2486168.jpeg?auto=compress&cs=tinysrgb&w=800'
+          },
+          {
+            name: 'misty-mountains.jpg',
+            size: 0.85 * 1024 * 1024,
+            createdAt: new Date(now - 1000 * 60 * 60 * 24 * 5),
+            src: 'https://images.pexels.com/photos/2387873/pexels-photo-2387873.jpeg?auto=compress&cs=tinysrgb&w=800'
+          },
+          {
+            name: 'creative-workspace.jpg',
+            size: 0.95 * 1024 * 1024,
+            createdAt: new Date(now - 1000 * 60 * 60 * 10),
+            src: 'https://images.pexels.com/photos/1081483/pexels-photo-1081483.jpeg?auto=compress&cs=tinysrgb&w=800'
+          }
+        ];
+
+        photos = initial.map((p, index) => ({
+          id: 'seed_' + index,
+          ...p
+        }));
+
+        renderGallery();
+      }
+
+      function init() {
+        initDropZone();
+        initControls();
+        initLightbox();
+        setLayout(false);
+        seedInitialPhotos();
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
